@@ -11,9 +11,10 @@ from compare_enhancer_upgrade import NEW_LABEL, OLD_LABEL, compare
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = os.environ.get('DOC_BASELINE_SITE')
+CANDIDATE = Path(os.environ.get('DOC_CANDIDATE_SITE', ROOT / '_site'))
 
 
-@unittest.skipUnless(BASELINE and (ROOT / '_site/api/presentation.json').is_file(),
+@unittest.skipUnless(BASELINE and (CANDIDATE / 'api/presentation.json').is_file(),
                      'requires v0.1.1 baseline and generated v0.1.5 publication')
 class UpgradeDifferential(unittest.TestCase):
     def setUp(self):
@@ -21,7 +22,7 @@ class UpgradeDifferential(unittest.TestCase):
         self.baseline = Path(self.temporary.name) / 'baseline'
         self.candidate = Path(self.temporary.name) / 'candidate'
         shutil.copytree(BASELINE, self.baseline)
-        shutil.copytree(ROOT / '_site', self.candidate)
+        shutil.copytree(CANDIDATE, self.candidate)
         self.page = next(p.relative_to(self.candidate).as_posix()
                          for p in (self.candidate / 'api').glob('*.html') if p.name != 'index.html')
 

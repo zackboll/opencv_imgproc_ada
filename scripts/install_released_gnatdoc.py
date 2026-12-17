@@ -26,30 +26,33 @@ import venv
 import zipfile
 
 REPOSITORY = "https://github.com/zackboll/ada-gnatdoc-enhancer"
-VERSION = "0.1.5"
-TAG = "c6ca2b445b089e7f50abc1779d76dd4ff3f0f1eb"
-COMMIT = "0120bee2f2455e4c832d1d5ddae0a4cb03cb9477"
-TREE = "01900ddb099c801eeb92fba718f4c528f87d865f"
+VERSION = "0.1.9"
+TAG = "e48e4b8f02c42ed3467663ec6c54c20ae9a56373"
+COMMIT = "39198ef71aa15b1b237c26742cd2bcf98d1ba008"
+TREE = "706f983f337fbb53949f264e2bad897f836d0610"
 WHEEL = f"ada_gnatdoc_enhancer-{VERSION}-py3-none-any.whl"
 SDIST = f"ada_gnatdoc_enhancer-{VERSION}.tar.gz"
-WHEEL_HASH = "d712d330f213fc1909a66c47bc2c7e5e15d5ec687222bea3c4922f5243db4247"
-PROVENANCE_HASH = "6c30b7a4ec987ab4f74a44d04586dcd57308dd592ac13f33c9444ef3acf0a8f3"
-SDIST_HASH = "2bc2cc4160a182a2a9b1a4907f47198daabf88883888fa09d736913bd2931079"
-SUMS_HASH = "93e061866d52e13b6266c6fa0efb3b9c2e3a1bd1b4c818981a11a802ded74756"
+WHEEL_HASH = "62089381b58853a2737c53ad7c3207bc7b6e0e2ff4f006167faa357250e9d811"
+PROVENANCE_HASH = "7cce77b011ff627946106a216ad7e96a4274b5ab0c8f828958ca2ca756dfa02f"
+SDIST_HASH = "d1bb5ff9772a7d8493babe14d3b9c828d951ef4c1842c5e2e5651457391535c2"
+SUMS_HASH = "4c61110d1348ef06041cdcde407bd5a1fc1d86d6ceff01536af1d1f3b2a5139c"
 # Exact official asset sizes; a download must match before it is hashed.
-SIZES = {WHEEL: 117934, SDIST: 3521158, "release-provenance.json": 1157963,
+SIZES = {WHEEL: 152297, SDIST: 6074760, "release-provenance.json": 1587348,
          "SHA256SUMS": 300}
-# Derived from the authenticated v0.1.5 wheel and independently equal to every
-# file under src/ada_gnatdoc_enhancer in tagged tree 01900ddb (42 files).
-MODULES = """__init__.py __main__.py authored.py browser_metadata.py cli.py
+# Derived from the authenticated v0.1.9 wheel and independently equal to every
+# file under src/ada_gnatdoc_enhancer in tagged tree 706f983f (53 files).
+MODULES = """__init__.py __main__.py authored.py body_destinations.py
+body_inventory.py body_sources.py browser_metadata.py cli.py
 config.py conformance.py coverage.py destinations.py errors.py examples.py
 external_symbols.py external_types.py generic_instances.py guides.py
 instance_references.py inventory.py metadata.py native_html.py navigation.py
-pipeline.py profiles.py qualification.py search.py symbols.py syntax.py theme.py
+pipeline.py profiles.py qualification.py resize.py search.py source_blocks.py
+source_lexer.py source_references.py source_view.py symbols.py syntax.py theme.py
 util.py validation.py verified_examples.py warnings.py adapters/__init__.py
 adapters/mel.py adapters/opencv.py assets/gnatdoc-examples.css
 assets/gnatdoc-guides.css assets/gnatdoc-instance-navigation.js
-assets/gnatdoc-navigation.js assets/gnatdoc-search.css assets/gnatdoc-search.js
+assets/gnatdoc-navigation.js assets/gnatdoc-resize.css assets/gnatdoc-resize.js
+assets/gnatdoc-search.css assets/gnatdoc-search.js assets/gnatdoc-source.css
 assets/gnatdoc-symbol-navigation.js assets/gnatdoc-theme.css""".split()
 DIST = f"ada_gnatdoc_enhancer-{VERSION}.dist-info/"
 MEMBERS = {"ada_gnatdoc_enhancer/" + p for p in MODULES} | {
@@ -254,6 +257,8 @@ def verify(environment):
     """Reconstruct identities from approved archives before importing the tool."""
     require(not environment.is_symlink(), "symlink environment")
     wheel = environment / "approved-archives" / WHEEL
+    require(wheel.is_file() and wheel.stat().st_size == SIZES[WHEEL],
+            "stale environment or missing/incorrect approved release wheel size")
     approved = archive(wheel, WHEEL_HASH, MEMBERS)
     record_entries = wheel_record(approved)
     optional = dependencies(approved)
@@ -325,7 +330,7 @@ def verify(environment):
 
 def install(environment, guides=False):
     require(not environment.exists(), "installation environment must be new")
-    with tempfile.TemporaryDirectory(prefix="imgproc012-release-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="imgproc013-release-") as tmp:
         directory = Path(tmp)
         wheel = directory / WHEEL
         download(WHEEL, wheel, WHEEL_HASH, SIZES[WHEEL])

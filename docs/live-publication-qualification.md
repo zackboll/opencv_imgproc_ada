@@ -1,4 +1,20 @@
-# R2 implementation update
+# GNATDOC-013: live source navigation
+
+Main-only reconstruction uses official enhancer v0.1.9 and reviewed schema-2
+source/native evidence. The bounded archive reader recognizes the two fixed
+source directories; exact reconstruction still forbids unapproved files. The
+two source pages and their stylesheet participate in the existing complete
+artifact and decoded HTTPS byte comparisons. Live Chromium additionally tests
+package and callable source journeys at both viewport sizes with and without
+JavaScript. Pull requests exercise this behavior against their local candidate
+sites; they neither deploy nor claim live acceptance.
+
+The Core provenance gate still requires both artifacts belonging to the same
+successful Core Pages deployment. A missing artifact is a failure, even when
+the surviving review artifact and referenced live pages match. Do not substitute
+an older deployment, skip the gate, or republish either site from a feature branch.
+
+# R2 implementation update (historical)
 
 The production reconstruction now uses the official GNATdoc Enhancer v0.1.1
 wheel and the independent complete-site validator. API-only toolkit verification

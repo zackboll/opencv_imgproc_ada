@@ -58,9 +58,15 @@ class CrossReferenceError(ValueError):
 
 IDENT = r"[A-Za-z][A-Za-z0-9_]*"
 NAME = IDENT + r"(?:\." + IDENT + r")*"
+SOURCE_LINKS = (
+    r'(?:<a class="view-source" target="_top" href="source/qualification-public/'
+    r'opencv-image_processing\.ads\.html#L[1-9][0-9]*">View specification</a>'
+    r'(?: <a class="view-source" target="_top" href="source/qualification-public/'
+    r'opencv-image_processing\.adb\.html#L[1-9][0-9]*">View body</a>)?)?'
+)
 SECTION = re.compile(
     r"<h4 id=([^ >]+)>([^<]+)</h4>"
-    r"<pre class=ada-code-snippet><code>(.*?)</code></pre>", re.S)
+    + SOURCE_LINKS + r"<pre class=ada-code-snippet><code>(.*?)</code></pre>", re.S)
 LINK = re.compile(
     r'<a class="type-reference" href="([^"<>]+)" '
     r'data-type="([A-Za-z0-9_.]+)"(?: target="_top")?>([^<>]+)</a>')
@@ -173,9 +179,11 @@ class Source:
                     "unsupported snippet elision")
             prefix, suffix = profile[:cut], profile[cut + 2:]
         matches = []
-        for declaration in self.top:
-            source = [t[0] for t in tokens(
-                "\n".join(self.lines[declaration["start"] - 1:declaration["end"]]))]
+        if not hasattr(self, '_profiles'):
+            self._profiles = [(declaration, [t[0] for t in tokens(
+                "\n".join(self.lines[declaration["start"] - 1:declaration["end"]]))])
+                              for declaration in self.top]
+        for declaration, source in self._profiles:
             if elided:
                 if (len(source) > len(prefix) + len(suffix) and
                         source[:len(prefix)] == prefix and

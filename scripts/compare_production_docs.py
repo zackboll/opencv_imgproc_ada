@@ -22,6 +22,12 @@ def compare(native, legacy, shared, core):
         'api/presentation.json': 'Version-bound API-only receipt; pristine originals independently compared, never authorization',
         'api/type-crossrefs.json': 'Legacy implementation receipt retired; complete source-owned occurrence oracle retained outside publication',
     }
+    if qualification['source_navigation']:
+        from qualify_source_navigation import CSS, PAGES
+        classes[package] += '; reviewed static source-navigation links'
+        classes[CSS] = 'Exact released static Ada source stylesheet'
+        classes.update({name: 'Complete pinned Imgproc Ada file, verified syntax and correspondence'
+                        for name in PAGES.values()})
     for name in sorted(old.keys() | new.keys()):
         if old.get(name) == new.get(name):
             classification = 'byte-identical'

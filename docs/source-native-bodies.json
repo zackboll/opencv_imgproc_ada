@@ -1,0 +1,21 @@
+{
+  "bodies": {
+    "qualification-public/opencv-image_processing.adb": {
+      "package": "OpenCV.Image_Processing",
+      "sha256": "4f0a736ff569e19f62091677cc79dc12cfc9debe75df1c69a4a0c157a238d2a2"
+    }
+  },
+  "files": {
+    "api/ad8b3be9bb56aa3f11561f0f1cb2bee4bf63f69bb56f01ea00bdc4a8c048172f.html": "d7b8fbf01d935c2cd9dfe42ad4dd845c2e609013a4fcc01888b536421dec72ba",
+    "api/gnatdoc.css": "e86c483e8a66f80bd653129c7ceeec99e63848ecfc308e98ea9de1693fd32e0e",
+    "api/index.html": "5a3e975118ff3eb4c2a9d407ecff16dcab1208986bf18bb76948583ca9b3134e"
+  },
+  "mode": "public-specifications-and-bodies",
+  "schema_version": 2,
+  "sources": {
+    "qualification-public/opencv-image_processing.ads": {
+      "package": "OpenCV.Image_Processing",
+      "sha256": "bcbae1a5aa3fe0cabfcf09086a9923cc87c7c43e07cbc7ceb348e7246f9b67fb"
+    }
+  }
+}
