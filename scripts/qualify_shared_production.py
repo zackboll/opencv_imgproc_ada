@@ -16,7 +16,7 @@ import subprocess
 import tomllib
 
 from check_doc_coverage import check_site
-from install_released_gnatdoc import checked_tool, digest, require
+from install_released_gnatdoc import VERSION as ENHANCER_VERSION, checked_tool, digest, require
 from link_gnatdoc_types import Source, package_page
 from probe_core_candidate import reconcile
 from qualify_released_gnatdoc import Operations, expected_operations, hashes, write
@@ -25,8 +25,7 @@ from render_gnatdoc_guides import expected as authored_guides
 from validate_docs import Page, LEAKS
 
 ROOT = Path(__file__).resolve().parents[1]
-ENHANCER_VERSION = '0.1.5'
-# Exact tagged v0.1.5 asset bytes. The navigation runtime differs from v0.1.1
+# Exact tagged v0.1.9 asset bytes, unchanged from v0.1.5. The runtime differs from v0.1.1
 # (b3fb428b...) only by upstream 0eeeadbb default-router declaration
 # restoration; the theme is byte-identical across both releases.
 ASSETS = {
@@ -67,13 +66,30 @@ def indexed_core(root, core):
     return checked_resolution(root, core)
 
 
-def source_workspace(root, destination):
+def source_workspace(root, destination, *, mode='production'):
+    """Stage a fixed ownership scope; pin mode emits no opt-in or evidence."""
+    require(mode in {'production', 'disabled', 'pin'}, 'unknown source workspace mode')
+    config = (root / 'docs/gnatdoc-enhancer.toml').read_text()
+    policy = tomllib.loads(config)
+    if mode != 'production':
+        config = config.partition('\n[source_view]\n')[0]
+        require('source_view' not in tomllib.loads(config), 'source view must be the final TOML table')
     destination.mkdir()
     (destination / 'qualification-public').mkdir()
-    shutil.copyfile(root / 'src/opencv-image_processing.ads',
-                    destination / 'qualification-public/opencv-image_processing.ads')
+    suffixes = ('ads', 'adb') if mode == 'pin' or (
+        mode == 'production' and 'source_view' in policy) else ('ads',)
+    for suffix in suffixes:
+        name = 'opencv-image_processing.' + suffix
+        path = root / 'src' / name
+        require(path.is_file() and not path.is_symlink(), 'missing or symlink source input: ' + name)
+        shutil.copyfile(path, destination / 'qualification-public' / name)
     shutil.copyfile(root / 'docs/api-categories.json', destination / 'categories.json')
-    shutil.copyfile(root / 'docs/gnatdoc-enhancer.toml', destination / 'candidate.toml')
+    (destination / 'candidate.toml').write_text(config, encoding='utf-8')
+    if mode == 'production' and 'source_view' in policy:
+        from qualify_source_navigation import PIN, authorization
+        authorization(root, policy['source_view'])
+        (destination / PIN).parent.mkdir()
+        shutil.copyfile(root / PIN, destination / PIN)
     return destination
 
 
@@ -132,6 +148,12 @@ def api_semantics(native, candidate, root=ROOT):
     source = Source(root / 'src')
     original = package_page(native / 'api', source)
     transformed = (candidate / 'api' / original.name).read_text()
+    source_files, source_counts, source_report, source_identity = set(), {}, None, None
+    if 'source_view' in policy:
+        from qualify_source_navigation import CSS, PAGES, check
+        transformed, source_identity, source_counts, source_report = check(
+            root, native, original, candidate, transformed, policy['source_view'])
+        source_files = {CSS, *PAGES.values()}
     from link_gnatdoc_types import SECTION
     from probe_core_candidate import SnippetLinks
     occurrence_inventory = []
@@ -173,22 +195,26 @@ def api_semantics(native, candidate, root=ROOT):
         'output manifest cannot substitute pristine native authority')
     require(manifest['source_sha256'] == {'qualification-public/opencv-image_processing.ads':
             digest((root / 'src/opencv-image_processing.ads').read_bytes())}, 'source manifest substitution')
-    require(manifest['counts'] == {'declaration_snippets': 329,
+    require(manifest['counts'] == {'declaration_snippets': len(inventory),
             'linked_external_types': 586, 'linked_local_types': 350,
-            'linked_types': 936, 'public_packages': 1, 'unrendered_renderer_exceptions': 0},
+            'linked_types': 936, 'public_packages': 1, 'unrendered_renderer_exceptions': 0,
+            **source_counts},
             'tampered presentation counts')
     expected_output = {p: digest((candidate / p).read_bytes()) for p in (
-        'api/' + original.name, 'api/index.html', *ASSETS)}
+        'api/' + original.name, 'api/index.html', *ASSETS, *source_files)}
     require(manifest['output_sha256'] == expected_output and
             manifest['native_css_sha256'] == native_files['api/gnatdoc.css'] and
             set(manifest) == {'schema_version', 'enhancer_version', 'gnatdoc_version',
                              'project', 'original_api_html', 'native_css_sha256',
-                             'source_sha256', 'output_sha256', 'counts'} and
+                              'source_sha256', 'output_sha256', 'counts'} |
+                             ({'source_view'} if source_identity else set()) and
+            manifest.get('source_view') == source_identity and
             manifest['schema_version'] == 1 and manifest['project'] == 'opencv_imgproc_ada',
             'tampered presentation receipt')
     for name, sha in ASSETS.items():
         require(digest((candidate / name).read_bytes()) == sha, 'unqualified static asset: ' + name)
-    report.update(operations=len(inventory), public_packages=1,
+    report.update(operations=len(inventory), public_packages=1, source_navigation=source_report,
+                  subprograms=sum(d['kind'] in {'function', 'procedure'} for d in inventory),
                   native_visible_text_preserved=True, native_css_preserved=True)
     return report
 
@@ -201,6 +227,11 @@ def final_semantics(site, native, core, root=ROOT):
     for name, data in outputs.items():
         require((site / name).read_bytes() == data, 'authoritative authored page/asset mismatch: ' + name)
     allowed = set(hashes(native)) | set(ASSETS) | {'api/presentation.json'} | set(outputs)
+    source_pages = set()
+    if result['source_navigation']:
+        from qualify_source_navigation import CSS, PAGES
+        source_pages = set(PAGES.values())
+        allowed |= source_pages | {CSS}
     require(set(hashes(site)) == allowed, 'complete publication file inventory differs')
     pages = {p.resolve(): Page(p) for p in site.rglob('*.html')}
     approved_external = set(tomllib.loads((root / 'docs/gnatdoc-enhancer.toml').read_text())['external_types'].values())
@@ -216,7 +247,10 @@ def final_semantics(site, native, core, root=ROOT):
         require(not page.active or (relative == 'api/index.html' and
                 page.active == ['<script src=gnatdoc-navigation.js>']), 'unexpected active content: ' + relative)
         require(len(page.ids) == len(set(page.ids)), 'duplicate IDs: ' + relative)
-        require(not LEAKS.search(' '.join(page.text)), 'private or machine-local content leaked')
+        # Complete source is verified exactly (including legitimate names of
+        # internal imports); the prohibition remains for every other page.
+        require(relative in source_pages or not LEAKS.search(' '.join(page.text)),
+                'private or machine-local content leaked')
         for link in page.links:
             url = urlsplit(link)
             if url.scheme or url.netloc:

@@ -31,3 +31,9 @@ external_hosts = ["zackboll.github.io"]
 "opencv.size" = "https://zackboll.github.io/opencv_core_ada/api/ea2ebcbc108269c77d7c6d44d2dabdfb5f6d0179ad5622b1be3cbceaee5c44aa.html#1215ef894b260b92bcbe497fa349340704bef8836a9078a52774af895fd1f278"
 "opencv.size_coordinate" = "https://zackboll.github.io/opencv_core_ada/api/ea2ebcbc108269c77d7c6d44d2dabdfb5f6d0179ad5622b1be3cbceaee5c44aa.html#4195c55322d0e03ef9c6fb729a7f4c117a344499790aeb0a3076eab2c01cb543"
 "opencv.uint8_value" = "https://zackboll.github.io/opencv_core_ada/api/ea2ebcbc108269c77d7c6d44d2dabdfb5f6d0179ad5622b1be3cbceaee5c44aa.html#126c1f5d92cb06b013208cdd3e16f14713f74cc2cf2b63dc4ec9ab2558a5981e"
+
+[source_view]
+schema_version = 2
+mode = "public-specifications-and-bodies"
+native_manifest = "docs/source-native-bodies.json"
+native_manifest_sha256 = "33d50408d634270c0e91715a706c7f2a725035673be4e9eab452715cb64fe882"

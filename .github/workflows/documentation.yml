@@ -63,13 +63,15 @@ jobs:
           alr toolchain
       - name: Install qualified documentation-only Markdown renderer
         run: |
-          python3 scripts/install_released_gnatdoc.py --venv "$RUNNER_TEMP/enhancer-0.1.5" --with-guides > "$RUNNER_TEMP/enhancer-install.json"
-          python3 scripts/install_released_gnatdoc.py --venv "$RUNNER_TEMP/enhancer-0.1.5" --verify > "$RUNNER_TEMP/enhancer-recheck.json"
+          python3 scripts/install_released_gnatdoc.py --venv "$RUNNER_TEMP/enhancer-0.1.9" --with-guides > "$RUNNER_TEMP/enhancer-install.json"
+          python3 scripts/install_released_gnatdoc.py --venv "$RUNNER_TEMP/enhancer-0.1.9" --verify > "$RUNNER_TEMP/enhancer-recheck.json"
           diff "$RUNNER_TEMP/enhancer-install.json" "$RUNNER_TEMP/enhancer-recheck.json"
-          echo "GNATDOC_ENHANCER_VENV=$RUNNER_TEMP/enhancer-0.1.5" >> "$GITHUB_ENV"
-          echo "DOC_PYTHON=$RUNNER_TEMP/enhancer-0.1.5/bin/python" >> "$GITHUB_ENV"
+          echo "GNATDOC_ENHANCER_VENV=$RUNNER_TEMP/enhancer-0.1.9" >> "$GITHUB_ENV"
+          echo "DOC_PYTHON=$RUNNER_TEMP/enhancer-0.1.9/bin/python" >> "$GITHUB_ENV"
       - name: Qualify released archive and current publication controls
         run: |
+          mkdir -p obj/docs
+          "$DOC_PYTHON" scripts/verify_official_release_archives.py > obj/docs/release-archives.json
           RELEASE_TEST_VENV="$GNATDOC_ENHANCER_VENV" "$DOC_PYTHON" -m unittest discover -s scripts -p test_released_gnatdoc.py -v
           "$DOC_PYTHON" -m unittest discover -s scripts -p test_current_core.py -v
           "$DOC_PYTHON" -m unittest discover -s scripts -p test_core_source_authority.py -v
@@ -88,27 +90,28 @@ jobs:
       - name: Record resolved indexed Core source for comparison helpers
         run: |
           echo "DOC_CORE_SOURCE=$(alr exec -- printenv OPENCV_CORE_ALIRE_PREFIX)" >> "$GITHUB_ENV"
-      - name: Independently qualify the authenticated current Core deployment and 14 destinations
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          (cd ../core && alr -n build)
-          mkdir -p "$RUNNER_TEMP/core-native/api"
-          (cd ../core && alr exec -- "$GITHUB_WORKSPACE/imgproc/.doc-tools/gnatdoc-26.0.0/bin/gnatdoc" -P docs_api.gpr --backend html --generate public --style leading --warnings -O "$RUNNER_TEMP/core-native/api")
-          "$DOC_PYTHON" scripts/qualify_current_core.py --core "$GITHUB_WORKSPACE/core" --native "$RUNNER_TEMP/core-native" --output "$RUNNER_TEMP/core-qualified"
       - name: Generate explicit legacy review oracle and classify every final file
         run: |
           "$DOC_PYTHON" scripts/review_legacy_docs.py --native obj/docs/native --output "$RUNNER_TEMP/legacy-oracle" --core "$DOC_CORE_SOURCE"
           echo "DOC_LEGACY_ORACLE=$RUNNER_TEMP/legacy-oracle" >> "$GITHUB_ENV"
           "$DOC_PYTHON" scripts/compare_production_docs.py --native obj/docs/native --legacy "$RUNNER_TEMP/legacy-oracle" --shared _site --core "$DOC_CORE_SOURCE" --report obj/docs/production-parity.json
-      - name: Qualify exact v0.1.1 to v0.1.5 publication differential
+      - name: Qualify disabled-mode upgrade and enabled source-navigation delta
+        run: |
+          "$DOC_PYTHON" scripts/compare_enhancer_upgrade.py --native obj/docs/native --candidate _site \
+            --source-upgrade-venv "$GNATDOC_ENHANCER_VENV" --keep-baseline "$RUNNER_TEMP/baseline-0.1.5-site" \
+            --report obj/docs/source-upgrade.json
+          "$DOC_PYTHON" scripts/qualify_source_navigation.py --ali obj/development/opencv-image_processing.ali \
+            --qualification obj/docs/shared-qualification.json --report obj/docs/source-navigation.json
+          SOURCE_BASELINE_SITE="$RUNNER_TEMP/baseline-0.1.5-site" "$DOC_PYTHON" -m unittest discover -s scripts -p test_source_navigation.py -v
+      - name: Retain exact historic v0.1.1 to v0.1.5 differential
         run: |
           # The v0.1.1 baseline is installed by the installer retained at the
           # qualified v0.1.1 main commit and enhances the same native input.
-          "$DOC_PYTHON" scripts/compare_enhancer_upgrade.py --native obj/docs/native --candidate _site \
+          "$DOC_PYTHON" scripts/compare_enhancer_upgrade.py --native obj/docs/native --candidate "$RUNNER_TEMP/baseline-0.1.5-site" \
             --baseline-venv "$RUNNER_TEMP/enhancer-0.1.1-baseline" --keep-baseline "$RUNNER_TEMP/baseline-0.1.1-site" \
             --report obj/docs/enhancer-upgrade-comparison.json
-          DOC_BASELINE_SITE="$RUNNER_TEMP/baseline-0.1.1-site" "$DOC_PYTHON" -m unittest discover -s scripts -p test_enhancer_upgrade.py -v
+          DOC_BASELINE_SITE="$RUNNER_TEMP/baseline-0.1.1-site" DOC_CANDIDATE_SITE="$RUNNER_TEMP/baseline-0.1.5-site" \
+            "$DOC_PYTHON" -m unittest discover -s scripts -p test_enhancer_upgrade.py -v
       - name: Qualify generated site against validator, coverage, navigation and guide mutations
         run: |
           "$DOC_PYTHON" -m unittest discover -s scripts -p 'test_validate_docs.py' -v
@@ -125,6 +128,8 @@ jobs:
           diff -r /tmp/documentation-first _site
           "$DOC_PYTHON" scripts/verify_shared_repeat.py
           diff -r /tmp/documentation-first _site
+          "$DOC_PYTHON" scripts/qualify_source_navigation.py --ali obj/development/opencv-image_processing.ali \
+            --qualification obj/docs/shared-qualification.json --report obj/docs/source-navigation.json
           DOC_ISOLATED_TEST=1 "$DOC_PYTHON" -m unittest discover -s scripts -p test_isolated_docs.py -v
       - name: Compile and run the landing-page and guide examples
         run: |
@@ -144,10 +149,32 @@ jobs:
           mkdir -p "$RUNNER_TEMP/publication/opencv_imgproc_ada"
           cp -a _site/. "$RUNNER_TEMP/publication/opencv_imgproc_ada/"
           python3 -m http.server 18741 --bind 127.0.0.1 --directory "$RUNNER_TEMP/publication" > "$RUNNER_TEMP/doc-http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
           export DOC_URL=http://127.0.0.1:18741/opencv_imgproc_ada/
-          export DOC_PRESENTATION=shared-0.1.5
+          export DOC_PRESENTATION=shared-0.1.9
           export DOC_EVIDENCE="$RUNNER_TEMP/doc-browser-evidence"
           node scripts/test_gnatdoc_guides_browser.cjs
+          export DOC_SOURCE_NAVIGATION="$GITHUB_WORKSPACE/imgproc/obj/docs/source-navigation.json"
+          export DOC_SOURCE_BROWSER_REPORT="$RUNNER_TEMP/doc-browser-evidence/source-browser.json"
+          node scripts/test_source_navigation_browser.cjs
+      - name: Independently qualify the authenticated current Core deployment and 14 destinations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd ../core && alr -n build)
+          mkdir -p "$RUNNER_TEMP/core-native/api" "$GITHUB_WORKSPACE/core/obj/docs" "$GITHUB_WORKSPACE/core/obj/docs-internal"
+          (cd ../core && alr exec -- "$GITHUB_WORKSPACE/imgproc/.doc-tools/gnatdoc-26.0.0/bin/gnatdoc" -P docs_api.gpr --backend html --generate public --style leading --warnings -O "$RUNNER_TEMP/core-native/api")
+          "$DOC_PYTHON" scripts/qualify_current_core.py --core "$GITHUB_WORKSPACE/core" --native "$RUNNER_TEMP/core-native" --output "$RUNNER_TEMP/core-qualified"
+      - name: Qualify exhaustive API and Core navigation in Chromium
+        run: |
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/doc-browser/node_modules/playwright"
+          export CHROME=$(node -e 'console.log(require(process.env.PLAYWRIGHT_MODULE).chromium.executablePath())')
+          export DOC_URL=http://127.0.0.1:18741/opencv_imgproc_ada/
+          # Start a new server rather than rely on a process from a prior step.
+          python3 -m http.server 18741 --bind 127.0.0.1 --directory "$RUNNER_TEMP/publication" > "$RUNNER_TEMP/api-http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
           export DOC_QUALIFICATION="$GITHUB_WORKSPACE/imgproc/obj/docs/shared-qualification.json"
           export CORE_TYPES="$RUNNER_TEMP/core-qualified/referenced-types.json"
           export DOC_OPERATIONS="$RUNNER_TEMP/operations.json"
@@ -164,6 +191,7 @@ jobs:
           echo "Uploaded publication file digests:"
           (cd _site && find . -type f | LC_ALL=C sort | xargs sha256sum)
       - name: Upload review artifact
+        if: success() || (failure() && github.event_name == 'pull_request' && hashFiles('imgproc/_site/api/presentation.json') != '')
         uses: actions/upload-artifact@v4
         with:
           name: ada-api-${{ github.event.pull_request.head.sha || github.sha }}
@@ -179,6 +207,8 @@ jobs:
             ${{ runner.temp }}/core-qualified/
             ${{ runner.temp }}/core-qualified-after/
             ${{ runner.temp }}/doc-browser-evidence/
+            ${{ runner.temp }}/doc-http.log
+            ${{ runner.temp }}/api-http.log
       - name: Configure Pages
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/configure-pages@v5
@@ -233,9 +263,9 @@ jobs:
           unzip /tmp/alire.zip -d /tmp/alire
           sudo install -m 0755 /tmp/alire/bin/alr /usr/local/bin/alr
           alr -n --force toolchain --select gnat_native=16.1.0 gprbuild=26.0.1
-          python3 scripts/install_released_gnatdoc.py --venv "$RUNNER_TEMP/enhancer-0.1.5" --with-guides > "$RUNNER_TEMP/enhancer-install.json"
-          echo "GNATDOC_ENHANCER_VENV=$RUNNER_TEMP/enhancer-0.1.5" >> "$GITHUB_ENV"
-          echo "DOC_PYTHON=$RUNNER_TEMP/enhancer-0.1.5/bin/python" >> "$GITHUB_ENV"
+          python3 scripts/install_released_gnatdoc.py --venv "$RUNNER_TEMP/enhancer-0.1.9" --with-guides > "$RUNNER_TEMP/enhancer-install.json"
+          echo "GNATDOC_ENHANCER_VENV=$RUNNER_TEMP/enhancer-0.1.9" >> "$GITHUB_ENV"
+          echo "DOC_PYTHON=$RUNNER_TEMP/enhancer-0.1.9/bin/python" >> "$GITHUB_ENV"
       - name: Reconstruct and verify same-run live publication (read only)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -253,9 +283,14 @@ jobs:
           "$RUNNER_TEMP/doc-browser/node_modules/.bin/playwright" install --with-deps chromium
           export CHROME=$(node -e 'console.log(require(process.env.PLAYWRIGHT_MODULE).chromium.executablePath())')
           export DOC_URL=https://zackboll.github.io/opencv_imgproc_ada/
-          export DOC_PRESENTATION=shared-0.1.5
+          export DOC_PRESENTATION=shared-0.1.9
           export DOC_EVIDENCE="$RUNNER_TEMP/live-browser"
           node scripts/test_gnatdoc_guides_browser.cjs
+          "$DOC_PYTHON" scripts/qualify_source_navigation.py --ali obj/development/opencv-image_processing.ali \
+            --qualification obj/docs/shared-qualification.json --report "$RUNNER_TEMP/live-browser/source-navigation.json"
+          export DOC_SOURCE_NAVIGATION="$RUNNER_TEMP/live-browser/source-navigation.json"
+          export DOC_SOURCE_BROWSER_REPORT="$RUNNER_TEMP/live-browser/source-browser.json"
+          node scripts/test_source_navigation_browser.cjs
       - name: Upload live verification evidence even on failure
         if: always()
         uses: actions/upload-artifact@v4

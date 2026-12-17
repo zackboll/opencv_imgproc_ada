@@ -140,6 +140,10 @@ def safe_path(name):
     return name
 
 
+def publication_directory(name):
+    return name in ('api', 'guides', 'api/source', 'api/source/qualification-public')
+
+
 def inventory(directory):
     directory = Path(directory)
     require(directory.is_dir() and not directory.is_symlink(), 'unsafe site root')
@@ -151,7 +155,7 @@ def inventory(directory):
         name = safe_path(path.relative_to(directory).as_posix())
         require(not path.is_symlink(), f'symlink in publication: {name}')
         if path.is_dir():
-            require(name in ('api', 'guides'), f'unexpected directory: {name}')
+            require(publication_directory(name), f'unexpected directory: {name}')
             continue
         require(path.is_file() and path.stat().st_size <= LIMIT, 'unsafe publication file')
         result[name] = path.read_bytes()
@@ -206,7 +210,7 @@ def pages_inventory(data):
             require(name not in names, 'duplicate Pages tar entry')
             names.add(name)
             if entry.isdir():
-                require(name in ('api', 'guides'), 'unexpected Pages directory')
+                require(publication_directory(name), 'unexpected Pages directory')
                 continue
             total += entry.size
             require(entry.size <= LIMIT and total <= TOTAL_LIMIT, 'Pages tar entity exceeds limit')

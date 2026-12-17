@@ -332,6 +332,29 @@ class Publication(unittest.TestCase):
         with self.assertRaises(ValueError):
             live.qualify(self.site, live.ROOT / '_site')
 
+    def test_source_pages_in_pages_archive_and_http_acceptance(self):
+        from qualify_source_navigation import CSS, PAGES
+
+        files = live.inventory(self.site)
+        if CSS not in files:
+            self.skipTest('requires source-enabled publication')
+        tar_buffer = io.BytesIO()
+        with tarfile.open(fileobj=tar_buffer, mode='w') as archive:
+            archive.add(self.site, arcname='.')
+        zip_buffer = io.BytesIO()
+        with zipfile.ZipFile(zip_buffer, 'w') as archive:
+            archive.writestr('artifact.tar', tar_buffer.getvalue())
+        self.assertEqual(live.pages_inventory(zip_buffer.getvalue()), files)
+        for name in (CSS, *PAGES.values()):
+            with self.subTest(name=name):
+                def fetch(url):
+                    relative = url.removeprefix(live.SITE) or 'index.html'
+                    return (b'modified' if relative == name else files[relative]), {'url': url}
+
+                result = live.compare(files, fetch=fetch, external=lambda _: {})
+                self.assertFalse(result['passed'])
+                self.assertIn(name, result['attempts'][0]['error'])
+
     def test_stale_and_incomplete_attempts(self):
         files = {'index.html': b'one', 'api/index.html': b'two'}
         counter = 0

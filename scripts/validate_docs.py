@@ -36,7 +36,7 @@ from compare_gnatdoc_warnings import (
     code_tokens,
     declaration_index,
 )
-from link_gnatdoc_types import CORE_DESTINATIONS, CORE_ROOT, LINK, CrossReferenceError, process
+from link_gnatdoc_types import CORE_DESTINATIONS, CORE_ROOT, LINK, SOURCE_LINKS, CrossReferenceError, process
 from render_gnatdoc_guides import GUIDES
 from render_gnatdoc_examples import CORE_EXAMPLE_DESTINATIONS
 
@@ -44,8 +44,8 @@ ROOT = Path(__file__).resolve().parent.parent
 NATIVE_PAGE = re.compile(r"[0-9a-f]{64}\.html")
 PACKAGE_RE = re.compile(r"^\s*package\s+([A-Za-z][\w.]*)\s+is\b", re.I)
 SECTION_RE = re.compile(
-    r"<h4 id=([^ >]+)>([^<]+)</h4><pre class=ada-code-snippet><code>(.*?)</code></pre>"
-    r"(.*?)(?=<h4 |\Z)",
+    r"<h4 id=([^ >]+)>([^<]+)</h4>" + SOURCE_LINKS +
+    r"<pre class=ada-code-snippet><code>(.*?)</code></pre>(.*?)(?=<h4 |\Z)",
     re.S,
 )
 # The exact GNATdoc 26.0.0 index serialization, with no tagged types. Any
@@ -339,8 +339,9 @@ def validate(site, root=ROOT, declarations=DECLARATIONS, rendered=RENDERED,
             result = final_semantics(site, root / 'obj/docs/native', core, root)
         except (ValueError, OSError, KeyError) as error:
             raise DocumentationError(f'shared full-site integrity: {error}') from error
-        return {'packages': result['public_packages'], 'pages': 8,
-                'sections': result['operations'], 'subprograms': 193}
+        return {'packages': result['public_packages'],
+                'pages': sum(name.endswith('.html') for name in result['full_site_sha256']),
+                'sections': result['operations'], 'subprograms': result['subprograms']}
     errors = []
     expected = public_specifications(root)
     api = site / "api"

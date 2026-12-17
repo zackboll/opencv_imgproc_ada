@@ -25,7 +25,7 @@ import subprocess
 import sys
 import tempfile
 
-from install_released_gnatdoc import digest, require
+from install_released_gnatdoc import VERSION, digest, require
 from qualify_released_gnatdoc import hashes, write
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -118,7 +118,7 @@ def baseline_site(native: Path, candidate: Path, environment: Path, workspace: P
                                           str(environment), '--verify'],
                                          check=True, capture_output=True).stdout)
     require(identity['version'] == BASELINE_VERSION, 'baseline is not the qualified v0.1.1')
-    source = source_workspace(ROOT, workspace / 'source')
+    source = source_workspace(ROOT, workspace / 'source', mode='disabled')
     staged = workspace / 'baseline-api'
     shutil.copytree(native, staged)
     for command in ('inventory', 'enhance', 'verify'):
@@ -132,12 +132,72 @@ def baseline_site(native: Path, candidate: Path, environment: Path, workspace: P
     return site, identity
 
 
+def source_upgrade(native, candidate, environment, workspace):
+    """Replay official 0.1.5 and 0.1.9 on shared pristine input without source browsing."""
+    from qualify_shared_production import execute, source_workspace
+    from qualify_source_navigation import CSS, PAGES, declarations, package_projection
+    from link_gnatdoc_types import Source, package_page
+
+    installer = workspace / 'install_released_gnatdoc.py'
+    installer.write_bytes(subprocess.run(
+        ['git', 'show', 'a777f331cda1a00dc00d5173206779dffd4721c4:scripts/install_released_gnatdoc.py'],
+        cwd=ROOT, check=True, capture_output=True).stdout)
+    previous = workspace / 'enhancer-0.1.5'
+    subprocess.run([sys.executable, '-I', str(installer), '--venv', str(previous)],
+                   check=True, stdout=subprocess.DEVNULL)
+    source = source_workspace(ROOT, workspace / 'source', mode='disabled')
+    disabled = {}
+    for version, venv in [('0.1.5', previous), (VERSION, environment)]:
+        site = workspace / version
+        shutil.copytree(native / 'api', site / 'api')
+        for command in ('enhance', 'verify'):
+            if version == VERSION:
+                execute(venv, source, command, site)
+            else:
+                subprocess.run([str(venv / 'bin/gnatdoc-enhancer'), command, '--config',
+                                'candidate.toml', '--source-root', str(source), '--site', str(site)],
+                               check=True, timeout=180)
+        # Authored bytes have already passed the consumer oracle, not toolkit
+        # verification. The fresh local 0.1.5 baseline also rendered them.
+        shutil.copytree(candidate, site, dirs_exist_ok=True, ignore=shutil.ignore_patterns('api'))
+        disabled[version] = site
+    old, new = disabled['0.1.5'], disabled[VERSION]
+    a, b = compare_disabled(old, new)
+    c = hashes(candidate)
+    require(set(c) == set(b) | {CSS, *PAGES.values()}, 'unexpected enabled publication inventory')
+    native_page = package_page(native / 'api', Source(ROOT / 'src'))
+    page = 'api/' + native_page.name
+    require({n for n in b if b[n] != c[n]} == {page, 'api/presentation.json'},
+            'unjustified enabled publication difference')
+    rows, _ = declarations(native_page, ROOT)
+    require(package_projection((candidate / page).read_text(), rows) == (new / page).read_text(),
+            'enabled native page differs beyond reviewed source insertions')
+    return {'baseline': a, 'disabled': b, 'enabled': c, 'native': hashes(native),
+            'disabled_effect': 'Only the version literal from the tagged enhancer module changes.',
+            'enabled_effect': 'Exact source links and stylesheet on the native package page; two complete '
+                              'source pages, static CSS, and associated manifest metadata.'}
+
+
+def compare_disabled(old, new):
+    a, b = hashes(old), hashes(new)
+    manifest = 'api/presentation.json'
+    require(set(a) == set(b) and len(a) == 14, 'disabled publication inventories differ')
+    require({n for n in a if a[n] != b[n]} == {manifest}, 'unjustified disabled publication difference')
+    before, after = (path.joinpath(manifest).read_bytes() for path in (old, new))
+    literal = b'"enhancer_version": "0.1.5"'
+    require(before.count(literal) == 1 and before.replace(
+        literal, f'"enhancer_version": "{VERSION}"'.encode(), 1) == after,
+        'disabled manifest differs beyond the exact release version')
+    return a, b
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--candidate', type=Path, required=True)
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument('--baseline-site', type=Path)
     group.add_argument('--baseline-venv', type=Path)
+    group.add_argument('--source-upgrade-venv', type=Path, help='replay v0.1.5 to v0.1.9 and check opt-in delta')
     parser.add_argument('--baseline-native', type=Path)
     parser.add_argument('--native', type=Path, help='candidate native GNATdoc input')
     parser.add_argument('--report', type=Path, required=True)
@@ -145,6 +205,17 @@ def main():
                         help='retain the reconstructed baseline publication (new directory)')
     args = parser.parse_args()
     candidate = args.candidate.resolve()
+    if args.source_upgrade_venv:
+        require(args.native is not None and not args.baseline_native,
+                'source upgrade replay needs one pristine --native input')
+        with tempfile.TemporaryDirectory(prefix='imgproc013-upgrade-') as tmp:
+            report = source_upgrade(args.native.resolve(), candidate,
+                                    args.source_upgrade_venv.absolute(), Path(tmp))
+            if args.keep_baseline:
+                shutil.copytree(Path(tmp) / '0.1.5', args.keep_baseline)
+        write(args.report, report)
+        print('Verified disabled release parity and enabled source-page delta')
+        return
     if args.baseline_site:
         require((args.baseline_native is None) == (args.native is None),
                 'native comparison needs both native inputs')

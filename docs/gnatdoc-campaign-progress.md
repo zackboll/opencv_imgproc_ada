@@ -6,6 +6,17 @@ Documentation only: no production algorithm, C ABI, Ada API signature,
 manifest dependency or runtime behavior changes. Never infer that a PR merged;
 check GitHub before starting a dependent phase.
 
+## IMGPROC-GNATDOC-013 — specification and body source navigation
+
+Started at `a777f331cda1a00dc00d5173206779dffd4721c4` after verifying PR #84
+merged. See the [qualification record](evidence/gnatdoc013/README.md) and
+[explicit pin-refresh procedure](documentation.md#explicit-sourcenative-pin-refresh).
+The release comparison with browsing disabled was version-only. Enabled:
+329/329 specification links; 6/193 body links, including one expression
+completion; no native documentation or production code change. The independent
+Core Pages artifact gate is unchanged. The current deployment's missing
+`github-pages` artifact prevents full hosted qualification; a PR does not deploy.
+
 ## Identity
 
 - Campaign starting Imgproc `main`:

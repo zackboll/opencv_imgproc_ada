@@ -32,7 +32,7 @@ Required qualification versions:
 
 Also install a supported native OpenCV development library, pkg-config, a
 C++17 compiler, a POSIX shell and Python 3.11 or newer. The generator installs
-the official v0.1.5 enhancer wheel and hash-pinned optional Markdown dependencies
+the official v0.1.9 enhancer wheel and hash-pinned optional Markdown dependencies
 in an isolated documentation environment, never in Alire.
 `alire.toml` normally resolves indexed Core 0.5.2 without a pin; the active
 documentation gate accepts only its exact qualified source. No neighboring Core
@@ -74,7 +74,8 @@ excludes `docs_internal.gpr`, the generated configuration project and
 attribute requires a resolvable path). Only `OpenCV.Image_Processing` is
 published; its private part, the body, `OpenCV.Image_Processing.Internal`,
 `OpenCV.Image_Processing.Internal.C_API`, the C++ shim and every Core package
-are not. These projects do not import the production project: redeclaring its
+are not part of the native API inventory. The separate source viewer publishes
+the complete specification and body described below. These projects do not import the production project: redeclaring its
 sources would violate GPR source ownership. The library projects, ABI,
 manifest and dependencies are unchanged.
 
@@ -539,7 +540,7 @@ authority and qualification evidence remain frozen.
 
 ```sh
 sh scripts/generate_docs.sh
-export DOC_PYTHON="$PWD/.doc-tools/enhancer-0.1.5/bin/python"
+export DOC_PYTHON="$PWD/.doc-tools/enhancer-0.1.9/bin/python"
 export DOC_CORE_SOURCE=$(alr exec -- printenv OPENCV_CORE_ALIRE_PREFIX)
 "$DOC_PYTHON" scripts/review_legacy_docs.py --native obj/docs/native \
   --output /tmp/imgproc-legacy-review --core "$DOC_CORE_SOURCE"
@@ -558,9 +559,75 @@ The released enhancer, pinned guide renderer (`markdown-it-py==3.0.0` and
 the optional Playwright harnesses, is a dependency of the library or the
 `tests` crate.
 
-## GNATDOC-012: official enhancer v0.1.5
+## GNATDOC-013: official v0.1.9 and offline Ada source navigation
 
-Production documentation uses the official
+Production uses the [official v0.1.9 GitHub release](https://github.com/zackboll/ada-gnatdoc-enhancer/releases/tag/v0.1.9).
+The installer checks the annotated tag, peeled commit and tree, SHA256SUMS,
+release provenance, wheel inventory, RECORD, metadata and installed payload.
+The optional Markdown dependency pins and Core 0.5.2 authority are unchanged.
+Use a new version-specific environment; an existing v0.1.5 environment fails
+verification. The sdist is audited against the tag, not installed.
+
+The native API still has 329 declaration sections and 1,596 documented items.
+**View specification** opens a static, highlighted source line in the full
+specification. **View body** opens the full body at the package or a verified
+operation. Both views link to each other for verified operation pairs. These
+links and line permalinks work without JavaScript; use browser Back to return
+to the API. Only the two files `src/opencv-image_processing.ads` and
+`src/opencv-image_processing.adb` are staged for publication. The private spec
+section, private body helpers, comments, and algorithms in those two files
+are intentionally visible; separately compiled internal units, C++, build
+output, and dependency source are not published.
+
+All 329 declarations have a specification destination; 6 of 193 callables
+have verified body destinations. The 187 omissions are limitations of the
+released lexical resolver, not absent Ada implementations. It withholds
+links it cannot verify from supported defaults and type visibility. Do not
+add guessed links or enlarge the source scope to raise this count. The release
+does verify the `Histogram_Binning` expression completion. See the
+[qualification record](evidence/gnatdoc013/README.md) for the release, coverage,
+omissions, publication deltas, and gates.
+
+### Explicit source/native pin refresh
+
+CI never creates or refreshes authorization. A pin change requires explicit
+review of both complete source files, including the private part, context
+clauses, comments and private helpers. Re-review all native output from the
+same source and unchanged GNATdoc 26.0.0 invocation above. Use a fresh native
+directory containing exactly the two GNATdoc HTML files and its CSS. Never use
+enhanced HTML, a generated `presentation.json`, or copied publication receipts.
+
+1. Run the official archive audit. Extract **only** `scripts/pin_source_view.py`
+   from the official, authenticated v0.1.9 sdist. Verify its tagged blob as
+   part of the archive audit. Use the pinned v0.1.9 wheel environment.
+2. From the consumer repository, use `source_workspace(ROOT, stage, mode='pin')`
+   from `scripts/qualify_shared_production.py` with a new absolute stage path
+   (add the repository's `scripts` directory to the module import path). This
+   stages the same two files under `qualification-public/` and writes
+   `candidate.toml` without opt-in. Create `stage/docs` and run:
+
+   ```sh
+   "$DOC_PYTHON" -I "$VERIFIED_SDIST_PIN_SCRIPT" --schema-version 2 \
+     --source-root "$STAGE" --config candidate.toml --site "$PRISTINE_NATIVE" \
+     --output "$STAGE/docs/source-native-bodies.json"
+   ```
+
+3. Independently compare each record with `sha256sum` on the tracked and staged
+   bytes and on **every** pristine native file. Check the exact names, unit
+   headers, ownership and file sets. Commit only the reviewed evidence as
+   `docs/source-native-bodies.json` and its exact SHA-256 in the final TOML
+   `[source_view]` table. Neither an output hash nor the existence of an anchor
+   authorizes any change.
+4. Reconcile native declarations by full profile, qualify body links against
+   a clean GNAT 16.1.0 build's defining-token ALI references, and re-review every
+   omission. Review the independent oracle's six supported destinations when
+   the qualified sources change; do not copy numbers from generated HTML.
+   Run enabled/disabled comparisons, mutations, Chromium and deterministic
+   generation before approving the new pin.
+
+## GNATDOC-012: official enhancer v0.1.5 (historical)
+
+GNATDOC-012 used the official
 [v0.1.5 release](https://github.com/zackboll/ada-gnatdoc-enhancer/releases/tag/v0.1.5):
 annotated tag `c6ca2b445b089e7f50abc1779d76dd4ff3f0f1eb`, commit
 `0120bee2f2455e4c832d1d5ddae0a4cb03cb9477`, tree
@@ -617,9 +684,8 @@ R3's active exact authority and final qualification are separate records under
 
 `scripts/install_released_gnatdoc.py` originally (R2/R3) installed official
 v0.1.1 (tag `6d3bc1167179ec7cb90c2a6bdf91050b6057f6b4`, wheel
-`8b896683a65623a7e7d626701a4cd68c8b89cb65792f9ffd5525bfa8cfa257ab`). Since
-IMGPROC-GNATDOC-012 it acquires only the official HTTPS **v0.1.5** assets; see
-"GNATDOC-012" below for the identities and the audited publication delta. It
+`8b896683a65623a7e7d626701a4cd68c8b89cb65792f9ffd5525bfa8cfa257ab`). The current
+installer acquires only official HTTPS **v0.1.9** assets. It
 checks the complete wheel inventory and SHA-256, fetches the annotated tag,
 commit and tree independently, and compares every packaged module and asset
 with tagged source. It checks exact installed bytes, distribution metadata,

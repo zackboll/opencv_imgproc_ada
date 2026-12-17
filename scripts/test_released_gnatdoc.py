@@ -111,14 +111,17 @@ class ReleaseSecurity(unittest.TestCase):
                 install.install(Path(tmp))
 
     def test_exact_release_member_names(self):
-        self.assertEqual(install.VERSION, "0.1.5")
-        self.assertEqual(len(install.MEMBERS), 48)
-        self.assertEqual(len(install.MODULES), 42)
+        self.assertEqual(install.VERSION, "0.1.9")
+        self.assertEqual(len(install.MEMBERS), 59)
+        self.assertEqual(len(install.MODULES), 53)
         self.assertIn("ada_gnatdoc_enhancer/adapters/mel.py", install.MEMBERS)
-        # v0.1.5 additions must be explicitly derived, not inherited from v0.1.1.
+        # New opt-in assets must be in the approved wheel, not inferred from output.
         for name in ("examples.py", "external_symbols.py", "search.py", "verified_examples.py",
                      "assets/gnatdoc-examples.css", "assets/gnatdoc-search.css",
-                     "assets/gnatdoc-search.js"):
+                     "assets/gnatdoc-search.js", "body_destinations.py", "body_inventory.py",
+                     "body_sources.py", "source_view.py", "source_lexer.py", "source_blocks.py",
+                     "source_references.py", "resize.py", "assets/gnatdoc-source.css",
+                     "assets/gnatdoc-resize.css", "assets/gnatdoc-resize.js"):
             self.assertIn("ada_gnatdoc_enhancer/" + name, install.MEMBERS)
         self.assertTrue(all(m.startswith(("ada_gnatdoc_enhancer/", install.DIST))
                             for m in install.MEMBERS))
@@ -132,7 +135,7 @@ def synthetic_members(requires=None, extra=("guides",)):
     metadata = ("Metadata-Version: 2.4\nName: ada-gnatdoc-enhancer\nVersion: "
                 + install.VERSION + "\n" + "".join("Provides-Extra: %s\n" % e for e in extra)
                 + "".join("Requires-Dist: %s\n" % r for r in requires) + "\nREADME\n")
-    members = {"ada_gnatdoc_enhancer/__init__.py": b'__version__ = "0.1.5"\n',
+    members = {"ada_gnatdoc_enhancer/__init__.py": f'__version__ = "{install.VERSION}"\n'.encode(),
                install.DIST + "METADATA": metadata.encode(),
                install.DIST + "entry_points.txt":
                    b"[console_scripts]\ngnatdoc-enhancer = ada_gnatdoc_enhancer.cli:main\n",
@@ -178,7 +181,7 @@ class ReleaseMetadataControls(unittest.TestCase):
                 install.dependencies(synthetic_members(requires, extra))
         members = synthetic_members()
         for name, data in ((install.DIST + "METADATA",
-                            members[install.DIST + "METADATA"].replace(b"0.1.5", b"0.1.1")),
+                            members[install.DIST + "METADATA"].replace(b"0.1.9", b"0.1.5")),
                            (install.DIST + "entry_points.txt",
                             b"[console_scripts]\ngnatdoc-enhancer = os:system\n"),
                            (install.DIST + "top_level.txt", b"ada_gnatdoc_enhancer\nevil\n")):
