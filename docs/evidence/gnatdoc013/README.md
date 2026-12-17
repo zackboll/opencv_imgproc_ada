@@ -125,3 +125,35 @@ the local browser's assertions against real HTTPS, **not** full hosted
 qualification. Do not bypass the missing artifact or accept a substituted
 deployment. The PR workflow runs local source browser checks before that gate
 and retains review/diagnostic artifacts. No feature branch or PR deploys Pages.
+
+## Local and browser results
+
+- Clean source-enabled rebuilds matched all 17 publication files byte for byte;
+  repeated released enhancement preserved the API bytes. Independent site
+  validation and the legacy parity classification passed.
+- Library build passed; AUnit passed 1,178/1,178. The landing program and five
+  developer-guide programs compiled and ran with assertions enabled.
+- [Source Chromium](source-browser.json) passed 8/8 configurations (Chromium
+  156.0.8078.4, 1280/390 pixels, light/dark, JavaScript on/off): 48 operation
+  journeys, including two `Phase_Correlate` overloads per configuration;
+  16 reciprocal operation journeys, plus package links, focused keyboard
+  activation, native Back, bookmarks, clipboard fidelity and no off-site
+  requests. [Baseline guides](baseline-guides-browser.json) and
+  [candidate guides](guides-browser.json) each passed 8/8 configurations.
+- The 11 source navigation test methods reject wrong release/environment,
+  missing or unauthorized source files, altered evidence/hash/owner, wrong
+  and swapped overload lines, fabricated body links, wrong correspondence,
+  bad anchors, changed source text, corrupt highlighting and broken relative
+  links. Offline HTTP and Pages archive controls also reject altered source
+  entities. The existing release, documentation and Core controls remain.
+- Broad discovery: 319 tests, initially 308 passes, 3 errors and 8 skips.
+  All three errors passed targeted reruns in the required isolation: a fresh
+  dedicated release-mutation environment and a clean checkout without build
+  symlinks for the two shadow authority tests. Five skipped Core tests passed
+  in the separate pinned Core Git witness (34/34 for that module). The three
+  remaining skips are frozen R1-candidate census fixtures, not the current
+  production oracle. The historical shadow's 10 tests also passed on the
+  immutable historical consumer; this is not the separate full hosted replay.
+- At PR opening, full hosted checks and the exhaustive local API browser
+  replays were in progress. See the PR for subsequent exact-HEAD results;
+  the main-only live qualification is not authorized before merge/deployment.
